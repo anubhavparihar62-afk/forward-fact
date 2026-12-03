@@ -1,0 +1,67 @@
+version: "3.9"
+
+# Forward Fact — The Narrative
+# "Stop the Rumor. Know the Truth."
+# Orchestrates the AI microservice (FastAPI) and the backend API (Spring Boot).
+# MongoDB Atlas is cloud-hosted so no local Mongo container is required.
+
+services:
+  # ──────────────────────────────────────────────
+  # AI Microservice (FastAPI + sentence-transformers)
+  # ──────────────────────────────────────────────
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: forwardfact-ai
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - MONGODB_URI=${MONGODB_URI}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GOOGLE_FACT_CHECK_API_KEY=${GOOGLE_FACT_CHECK_API_KEY}
+      - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # ──────────────────────────────────────────────
+  # Backend API (Spring Boot 3.x)
+  # ──────────────────────────────────────────────
+  backend-service:
+    build:
+      context: ./backend-service
+      dockerfile: Dockerfile
+    container_name: forwardfact-backend
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      - SPRING_DATA_MONGODB_URI=${MONGODB_URI}
+      - AI_SERVICE_URL=http://ai-service:8000
+    depends_on:
+      ai-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────
+  # Frontend (static files served via nginx)
+  # ──────────────────────────────────────────────
+  frontend:
+    image: nginx:alpine
+    container_name: forwardfact-frontend
+    ports:
+      - "3000:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend-service
+    restart: unless-stopped

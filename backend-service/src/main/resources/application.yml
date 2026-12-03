@@ -1,0 +1,57 @@
+# ─────────────────────────────────────────────────────────────
+# Forward Fact — Backend API Configuration
+# ─────────────────────────────────────────────────────────────
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name: forward-fact-backend
+
+  # MongoDB Atlas connection (URI from environment variable)
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/forward_fact_db}
+      auto-index-creation: true
+
+  # Jackson serialization
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+  servlet:
+    multipart:
+      max-file-size: 8MB
+      max-request-size: 10MB
+
+# ── AI Service (FastAPI microservice) ──
+ai:
+  service:
+    base-url: ${AI_SERVICE_URL:http://localhost:8000}
+    analyze-endpoint: /internal/analyze
+    analyze-image-endpoint: /internal/analyze-image
+    health-endpoint: /health
+    connect-timeout-ms: 5000
+    read-timeout-ms: 60000
+
+# ── CORS ──
+cors:
+  allowed-origins: "*"
+  allowed-methods: "GET,POST,PUT,DELETE,OPTIONS"
+  allowed-headers: "*"
+
+# ── Chat webhooks (leave blank until BotFather / Twilio are configured) ──
+telegram:
+  bot-token: ${TELEGRAM_BOT_TOKEN:}
+
+whatsapp:
+  verify-token: ${WHATSAPP_VERIFY_TOKEN:}
+
+# ── Logging ──
+logging:
+  level:
+    com.forwardfact: INFO
+    org.springframework.web: INFO
+    org.springframework.data.mongodb: INFO

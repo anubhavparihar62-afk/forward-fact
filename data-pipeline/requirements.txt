@@ -1,0 +1,13 @@
+# Data Pipeline Dependencies
+# Forward Fact — The Narrative
+
+requests==2.31.0
+beautifulsoup4==4.12.3
+lxml==5.1.0
+pymongo==4.6.1
+sentence-transformers>=2.7.0
+torch>=2.6.0
+python-dotenv==1.0.0
+numpy==1.26.4
+scikit-learn==1.4.0
+pandas==2.2.0

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Forward Fact — AI-powered multilingual fact-checking for Government of India claims, schemes, and notifications.">
+    <title>Forward Fact — Stop the Rumor. Know the Truth.</title>
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Custom Matte Theme -->
+    <link href="css/matte-theme.css" rel="stylesheet">
+    <link href="css/styles.css" rel="stylesheet">
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     HEADER
+     ═══════════════════════════════════════════════════════════════ -->
+<header class="ff-header">
+    <div class="container">
+        <div class="d-flex align-items-center justify-content-between py-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="ff-logo">
+                    <i class="bi bi-shield-check-fill"></i>
+                </div>
+                <div>
+                    <h1 class="ff-brand mb-0" data-i18n="brand">Forward Fact</h1>
+                    <p class="ff-tagline mb-0" data-i18n="tagline">Stop the Rumor. Know the Truth.</p>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <div class="ff-lang-toggle">
+                    <button class="ff-lang-btn active" data-lang="en" data-i18n="lang_en">EN</button>
+                    <span class="ff-lang-divider">|</span>
+                    <button class="ff-lang-btn" data-lang="hi" data-i18n="lang_hi">हिं</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     MAIN CONTENT
+     ═══════════════════════════════════════════════════════════════ -->
+<main class="ff-main">
+    <div class="container py-4">
+
+        <!-- ── INPUT SECTION ─────────────────────────────────── -->
+        <section class="ff-card ff-input-section mb-4">
+            <div class="ff-card-body">
+                <h2 class="ff-section-title mb-3">
+                    <i class="bi bi-search"></i>
+                    <span data-i18n="check_title">Verify a Viral Message or Scheme Claim</span>
+                </h2>
+                <p class="ff-section-subtitle" data-i18n="check_subtitle">
+                    Paste any forwarded message, WhatsApp viral text, or scheme-related claim to check it against official Government of India sources.
+                </p>
+
+                <div class="ff-input-group ff-input-with-mic">
+                    <textarea
+                        id="queryInput"
+                        class="ff-textarea form-control"
+                        rows="4"
+                        data-i18n-placeholder="placeholder"
+                        placeholder="Paste the viral message or claim here..."></textarea>
+                    <button type="button" id="voiceInputBtn" class="ff-mic-btn" aria-pressed="false">
+                        <span class="ff-mic-pulse" aria-hidden="true"></span>
+                        <span class="ff-mic-icon" aria-hidden="true">🎙️</span>
+                        <span data-i18n="speak_claim">Speak Claim</span>
+                    </button>
+                </div>
+
+                <div id="imageDropZone" class="ff-dropzone mt-3">
+                    <input type="file" id="imageInput" accept="image/*" hidden>
+                    <button type="button" id="uploadImageBtn" class="btn ff-btn-secondary btn-sm">
+                        <span data-i18n="upload_screenshot">📷 Upload Screenshot</span>
+                    </button>
+                    <span class="ff-dropzone-hint" data-i18n="drop_hint">or drop a forwarded image here</span>
+                    <div id="imagePreviewWrap" class="ff-image-preview" hidden>
+                        <img id="imagePreview" alt="Selected screenshot preview">
+                        <button type="button" id="clearImageBtn" class="btn ff-btn-secondary btn-sm" data-i18n="clear_image">Remove image</button>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <label class="ff-label mb-0" data-i18n="language_label">Language:</label>
+                        <select id="languageSelect" class="ff-select form-select form-select-sm">
+                            <option value="en">English</option>
+                            <option value="hi">हिंदी (Hindi)</option>
+                        </select>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button id="clearBtn" class="btn ff-btn-secondary btn-sm" data-i18n="clear_btn">
+                            <i class="bi bi-x-lg"></i> Clear
+                        </button>
+                        <button id="checkBtn" class="btn ff-btn-primary" data-i18n="check_btn">
+                            <i class="bi bi-shield-check"></i> Check Facts
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quick examples -->
+                <div class="ff-examples mt-3">
+                    <span class="ff-example-label" data-i18n="try_examples">Try an example:</span>
+                    <button class="ff-example-chip" data-example="50000-student">
+                        ₹50,000 student scheme
+                    </button>
+                    <button class="ff-example-chip" data-example="free-recharge">
+                        Free ₹199 recharge
+                    </button>
+                    <button class="ff-example-chip" data-example="pm-kisan">
+                        PM-KISAN installment
+                    </button>
+                    <button class="ff-example-chip" data-example="old-pension">
+                        Old Pension Scheme
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── PROGRESS TRACKER (3-Step RAG) ──────────────────── -->
+        <section id="progressSection" class="ff-card ff-progress-section mb-4" hidden>
+            <div class="ff-card-body">
+                <h3 class="ff-section-title mb-4" data-i18n="analyzing">Analyzing your claim...</h3>
+
+                <div class="ff-steps">
+                    <div class="ff-step" id="step1">
+                        <div class="ff-step-icon">
+                            <i class="bi bi-database"></i>
+                        </div>
+                        <div class="ff-step-content">
+                            <div class="ff-step-title" data-i18n="step1_title">Retrieving Evidence</div>
+                            <div class="ff-step-desc" data-i18n="step1_desc">Searching official sources via AI vector database...</div>
+                        </div>
+                        <div class="ff-step-status">
+                            <span class="ff-step-spinner" data-i18n="pending">Pending</span>
+                        </div>
+                    </div>
+
+                    <div class="ff-step-connector" id="connector1"></div>
+
+                    <div class="ff-step" id="step2">
+                        <div class="ff-step-icon">
+                            <i class="bi bi-list-check"></i>
+                        </div>
+                        <div class="ff-step-content">
+                            <div class="ff-step-title" data-i18n="step2_title">Extracting Claims</div>
+                            <div class="ff-step-desc" data-i18n="step2_desc">AI is identifying and normalizing key claims...</div>
+                        </div>
+                        <div class="ff-step-status">
+                            <span class="ff-step-spinner" data-i18n="pending">Pending</span>
+                        </div>
+                    </div>
+
+                    <div class="ff-step-connector" id="connector2"></div>
+
+                    <div class="ff-step" id="step3">
+                        <div class="ff-step-icon">
+                            <i class="bi bi-gavel"></i>
+                        </div>
+                        <div class="ff-step-content">
+                            <div class="ff-step-title" data-i18n="step3_title">Synthesizing Verdict</div>
+                            <div class="ff-step-desc" data-i18n="step3_desc">Grounding claims against evidence for final verdict...</div>
+                        </div>
+                        <div class="ff-step-status">
+                            <span class="ff-step-spinner" data-i18n="pending">Pending</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── ERROR ALERT ────────────────────────────────────── -->
+        <section id="errorSection" class="ff-error-alert mb-4" hidden>
+            <div class="ff-error-content">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                <span id="errorText"></span>
+            </div>
+        </section>
+
+        <!-- ── RESULT PANEL ───────────────────────────────────── -->
+        <section id="resultSection" class="ff-result-section mb-4" hidden>
+
+            <div id="ocrTextBadge" class="ff-ocr-badge" hidden>
+                <div class="ff-ocr-label" data-i18n="ocr_label">Text read from image</div>
+                <p id="ocrExtractedText" class="mb-0"></p>
+            </div>
+
+            <!-- Verdict Header -->
+            <div class="ff-card ff-verdict-card mb-3">
+                <div class="ff-card-body">
+                    <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+                        <div class="flex-grow-1">
+                            <div class="ff-verdict-badge-wrapper mb-2">
+                                <span id="verdictBadge" class="ff-verdict-badge ff-verdict-unknown">
+                                    <i class="bi bi-question-circle"></i>
+                                    <span id="verdictText">Verdict</span>
+                                </span>
+                            </div>
+                            <p id="verdictSummary" class="ff-verdict-summary mb-0"></p>
+                            <button type="button" id="listenVerdictBtn" class="btn ff-btn-secondary btn-sm ff-listen-btn mt-2">
+                                <span data-i18n="listen_verdict">🔊 Listen</span>
+                            </button>
+                        </div>
+                        <div class="ff-confidence-block">
+                            <div class="ff-confidence-label" data-i18n="confidence">Confidence</div>
+                            <div class="ff-confidence-bar-wrapper">
+                                <div class="ff-confidence-bar">
+                                    <div id="confidenceFill" class="ff-confidence-fill" style="width: 0%"></div>
+                                </div>
+                                <span id="confidenceValue" class="ff-confidence-value">0%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detailed Explanation -->
+            <div class="ff-card mb-3">
+                <div class="ff-card-body">
+                    <h4 class="ff-result-subtitle">
+                        <i class="bi bi-info-circle"></i>
+                        <span data-i18n="explanation_title">Explanation</span>
+                    </h4>
+                    <p id="explanationText" class="ff-explanation-text mb-0"></p>
+                </div>
+            </div>
+
+            <!-- Individual Claims -->
+            <div id="claimsSection" class="ff-card mb-3" hidden>
+                <div class="ff-card-body">
+                    <h4 class="ff-result-subtitle">
+                        <i class="bi bi-list-ul"></i>
+                        <span data-i18n="claims_title">Individual Claims</span>
+                    </h4>
+                    <div id="claimsList" class="ff-claims-list"></div>
+                </div>
+            </div>
+
+            <!-- Citations -->
+            <div id="citationsSection" class="ff-card mb-3" hidden>
+                <div class="ff-card-body">
+                    <h4 class="ff-result-subtitle">
+                        <i class="bi bi-quote"></i>
+                        <span data-i18n="sources_title">Sources & Citations</span>
+                    </h4>
+                    <div id="citationsList" class="ff-citations-list"></div>
+                </div>
+            </div>
+
+            <!-- Categories -->
+            <div id="categoriesSection" class="ff-card mb-3" hidden>
+                <div class="ff-card-body">
+                    <h4 class="ff-result-subtitle">
+                        <i class="bi bi-tags"></i>
+                        <span data-i18n="categories_title">Categories</span>
+                    </h4>
+                    <div id="categoriesList" class="ff-categories-list"></div>
+                </div>
+            </div>
+
+            <!-- Share Actions -->
+            <div class="ff-card">
+                <div class="ff-card-body">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="ff-share-label" data-i18n="share_label">Share verdict:</span>
+                        <button id="whatsappShareBtn" class="btn ff-btn-whatsapp btn-sm">
+                            <i class="bi bi-whatsapp"></i>
+                            <span data-i18n="share_whatsapp">WhatsApp</span>
+                        </button>
+                        <button id="downloadPosterBtn" class="btn ff-btn-poster btn-sm">
+                            <i class="bi bi-download"></i>
+                            <span data-i18n="download_poster">Download Verdict Card (PNG)</span>
+                        </button>
+                        <button id="copyShareBtn" class="btn ff-btn-secondary btn-sm">
+                            <i class="bi bi-clipboard"></i>
+                            <span data-i18n="share_copy">Copy</span>
+                        </button>
+                        <button id="copyLinkBtn" class="btn ff-btn-secondary btn-sm">
+                            <i class="bi bi-link-45deg"></i>
+                            <span data-i18n="copy_link">Copy Link</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── STATS SECTION ──────────────────────────────────── -->
+        <section class="ff-stats-section mb-4">
+            <h2 class="ff-section-title mb-3">
+                <i class="bi bi-bar-chart-line"></i>
+                <span data-i18n="stats_title">Dashboard Statistics</span>
+            </h2>
+            <div class="row g-3">
+                <div class="col-6 col-md-3">
+                    <div class="ff-card ff-stat-card h-100">
+                        <div class="ff-stat-value" id="statTotal">0</div>
+                        <div class="ff-stat-label" data-i18n="stat_total">Total Checks</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="ff-card ff-stat-card ff-stat-true h-100">
+                        <div class="ff-stat-value" id="statTrue">0</div>
+                        <div class="ff-stat-label" data-i18n="stat_true">Verified True</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="ff-card ff-stat-card ff-stat-false h-100">
+                        <div class="ff-stat-value" id="statFalse">0</div>
+                        <div class="ff-stat-label" data-i18n="stat_false">Debunked False</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="ff-card ff-stat-card ff-stat-other h-100">
+                        <div class="ff-stat-value" id="statOther">0</div>
+                        <div class="ff-stat-label" data-i18n="stat_other">Other</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── HISTORY SECTION ────────────────────────────────── -->
+        <section class="ff-history-section">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h2 class="ff-section-title mb-0">
+                    <i class="bi bi-clock-history"></i>
+                    <span data-i18n="history_title">Recent Checks</span>
+                </h2>
+                <button id="loadMoreBtn" class="btn ff-btn-secondary btn-sm" data-i18n="load_more">
+                    Load More
+                </button>
+            </div>
+            <div id="historyList" class="ff-history-list">
+                <div class="ff-history-empty" data-i18n="history_empty">
+                    No fact-checks yet. Submit a claim above to get started.
+                </div>
+            </div>
+        </section>
+
+    </div>
+</main>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     FOOTER
+     ═══════════════════════════════════════════════════════════════ -->
+<footer class="ff-footer">
+    <div class="container">
+        <div class="d-flex flex-wrap align-items-center justify-content-between py-3">
+            <div class="ff-footer-brand">
+                Forward Fact — The Narrative
+            </div>
+            <div class="ff-footer-disclaimer" data-i18n="footer_disclaimer">
+                Powered by RAG • PIB Fact Check • myScheme.gov.in • BAAI/bge-m3
+            </div>
+        </div>
+    </div>
+</footer>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     TOAST NOTIFICATION
+     ═══════════════════════════════════════════════════════════════ -->
+<div id="toast" class="ff-toast" hidden>
+    <i class="bi bi-check-circle-fill"></i>
+    <span id="toastText"></span>
+</div>
+<canvas id="verdictPosterCanvas" width="1080" height="1080" aria-hidden="true"></canvas>
+
+<!-- Bootstrap 5 JS Bundle -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Application Scripts -->
+<script src="js/i18n.js"></script>
+<script src="js/api-client.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

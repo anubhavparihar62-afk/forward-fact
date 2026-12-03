@@ -1,0 +1,1163 @@
+/* ════════════════════════════════════════════════════════════════
+   Forward Fact — The Narrative
+   Matte Civic-Tech Dashboard Theme
+
+   Design principles:
+   • Matte surfaces — solid flat colors, no gradients
+   • No glassmorphism, no neon glows, no glossy effects
+   • Government-grade professional aesthetic
+   • High contrast, accessible, readable
+   • Responsive on mobile and desktop
+   ════════════════════════════════════════════════════════════════ */
+
+/* ── Reset & Base ────────────────────────────────────────────── */
+:root {
+    /* Surface colors (matte, flat) */
+    --ff-bg: #F0F2F5;
+    --ff-bg-alt: #E8EAED;
+    --ff-surface: #FFFFFF;
+    --ff-surface-hover: #F8F9FA;
+    --ff-border: #D1D5DB;
+    --ff-border-light: #E5E7EB;
+
+    /* Text colors */
+    --ff-text: #1F2937;
+    --ff-text-secondary: #6B7280;
+    --ff-text-muted: #9CA3AF;
+    --ff-text-inverse: #FFFFFF;
+
+    /* Brand colors (matte, flat) */
+    --ff-primary: #1E40AF;
+    --ff-primary-hover: #1E3A8A;
+    --ff-primary-light: #DBEAFE;
+    --ff-secondary: #4B5563;
+    --ff-secondary-hover: #374151;
+
+    /* Verdict colors (matte, flat) */
+    --ff-verdict-true: #15803D;
+    --ff-verdict-true-bg: #DCFCE7;
+    --ff-verdict-true-border: #16A34A;
+    --ff-verdict-false: #B91C1C;
+    --ff-verdict-false-bg: #FEE2E2;
+    --ff-verdict-false-border: #DC2626;
+    --ff-verdict-partial: #CA8A04;
+    --ff-verdict-partial-bg: #FEF3C7;
+    --ff-verdict-partial-border: #EAB308;
+    --ff-verdict-misleading: #C2410C;
+    --ff-verdict-misleading-bg: #FFEDD5;
+    --ff-verdict-misleading-border: #EA580C;
+    --ff-verdict-unknown: #6B7280;
+    --ff-verdict-unknown-bg: #F3F4F6;
+    --ff-verdict-unknown-border: #9CA3AF;
+
+    /* WhatsApp share color */
+    --ff-whatsapp: #25D366;
+    --ff-whatsapp-hover: #1DA851;
+
+    /* Spacing */
+    --ff-radius: 6px;
+    --ff-radius-sm: 4px;
+    --ff-radius-lg: 10px;
+    --ff-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    --ff-shadow-md: 0 2px 6px rgba(0, 0, 0, 0.10);
+
+    /* Header */
+    --ff-header-bg: #1A2332;
+    --ff-header-text: #FFFFFF;
+
+    /* Fonts */
+    --ff-font: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, 'Noto Sans Devanagari', sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: var(--ff-font);
+    background-color: var(--ff-bg);
+    color: var(--ff-text);
+    font-size: 15px;
+    line-height: 1.6;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ── Header ──────────────────────────────────────────────────── */
+.ff-header {
+    background-color: var(--ff-header-bg);
+    color: var(--ff-header-text);
+    border-bottom: 3px solid #0F172A;
+}
+
+.ff-logo {
+    width: 44px;
+    height: 44px;
+    background-color: #2D3748;
+    border: 1px solid #374151;
+    border-radius: var(--ff-radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    color: #60A5FA;
+}
+
+.ff-brand {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--ff-header-text);
+    letter-spacing: -0.01em;
+}
+
+.ff-tagline {
+    font-size: 0.8rem;
+    color: #94A3B8;
+    font-weight: 400;
+}
+
+/* Language Toggle */
+.ff-lang-toggle {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    background-color: #2D3748;
+    border: 1px solid #374151;
+    border-radius: var(--ff-radius);
+    padding: 2px;
+}
+
+.ff-lang-btn {
+    background: transparent;
+    border: none;
+    color: #94A3B8;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 4px 14px;
+    border-radius: var(--ff-radius-sm);
+    cursor: pointer;
+    transition: color 0.15s, background-color 0.15s;
+}
+
+.ff-lang-btn:hover {
+    color: #FFFFFF;
+    background-color: #374151;
+}
+
+.ff-lang-btn.active {
+    color: #FFFFFF;
+    background-color: #1E40AF;
+}
+
+.ff-lang-divider {
+    color: #4B5563;
+    user-select: none;
+}
+
+/* ── Main Layout ──────────────────────────────────────────────── */
+.ff-main {
+    min-height: calc(100vh - 130px - 60px);
+}
+
+/* ── Card Component ──────────────────────────────────────────── */
+.ff-card {
+    background-color: var(--ff-surface);
+    border: 1px solid var(--ff-border);
+    border-radius: var(--ff-radius);
+    box-shadow: var(--ff-shadow);
+}
+
+.ff-card-body {
+    padding: 1.25rem;
+}
+
+/* ── Section Titles ───────────────────────────────────────────── */
+.ff-section-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--ff-text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ff-section-title i {
+    color: var(--ff-primary);
+    font-size: 1.2rem;
+}
+
+.ff-section-subtitle {
+    font-size: 0.875rem;
+    color: var(--ff-text-secondary);
+    margin-bottom: 1rem;
+}
+
+/* ── Input Section ────────────────────────────────────────────── */
+.ff-input-section {
+    border-left: 4px solid var(--ff-primary);
+}
+
+.ff-textarea {
+    border: 1px solid var(--ff-border);
+    border-radius: var(--ff-radius);
+    font-size: 0.95rem;
+    line-height: 1.6;
+    resize: vertical;
+    min-height: 100px;
+    padding: 0.75rem;
+    background-color: var(--ff-surface);
+    color: var(--ff-text);
+    transition: border-color 0.15s;
+}
+
+.ff-textarea:focus {
+    border-color: var(--ff-primary);
+    box-shadow: 0 0 0 2px var(--ff-primary-light);
+    outline: none;
+}
+
+.ff-label {
+    font-size: 0.85rem;
+    color: var(--ff-text-secondary);
+    font-weight: 500;
+}
+
+.ff-select {
+    width: auto !important;
+    min-width: 140px;
+    border-color: var(--ff-border);
+}
+
+/* ── Buttons ──────────────────────────────────────────────────── */
+.ff-btn-primary {
+    background-color: var(--ff-primary);
+    border: none;
+    color: var(--ff-text-inverse);
+    font-weight: 600;
+    font-size: 0.9rem;
+    padding: 8px 22px;
+    border-radius: var(--ff-radius);
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+.ff-btn-primary:hover {
+    background-color: var(--ff-primary-hover);
+}
+
+.ff-btn-primary:disabled {
+    background-color: #93C5FD;
+    cursor: not-allowed;
+}
+
+.ff-btn-secondary {
+    background-color: var(--ff-surface);
+    border: 1px solid var(--ff-border);
+    color: var(--ff-text);
+    font-weight: 500;
+    font-size: 0.85rem;
+    padding: 6px 16px;
+    border-radius: var(--ff-radius);
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.ff-btn-secondary:hover {
+    background-color: var(--ff-bg-alt);
+    border-color: var(--ff-secondary);
+}
+
+.ff-btn-whatsapp {
+    background-color: var(--ff-whatsapp);
+    border: none;
+    color: #FFFFFF;
+    font-weight: 600;
+    font-size: 0.85rem;
+    padding: 6px 16px;
+    border-radius: var(--ff-radius);
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+.ff-btn-whatsapp:hover {
+    background-color: var(--ff-whatsapp-hover);
+}
+
+/* ── Example Chips ────────────────────────────────────────────── */
+.ff-examples {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.ff-example-label {
+    font-size: 0.8rem;
+    color: var(--ff-text-muted);
+    font-weight: 500;
+}
+
+.ff-example-chip {
+    background-color: var(--ff-bg-alt);
+    border: 1px solid var(--ff-border);
+    color: var(--ff-text-secondary);
+    font-size: 0.8rem;
+    padding: 4px 12px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+.ff-example-chip:hover {
+    background-color: var(--ff-primary-light);
+    color: var(--ff-primary);
+    border-color: var(--ff-primary);
+}
+
+/* ── Progress Tracker (3-Step RAG) ────────────────────────────── */
+.ff-progress-section {
+    border-left: 4px solid var(--ff-primary);
+}
+
+.ff-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.ff-step {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 0;
+    transition: opacity 0.3s;
+}
+
+.ff-step.pending {
+    opacity: 0.45;
+}
+
+.ff-step.active {
+    opacity: 1;
+}
+
+.ff-step.done {
+    opacity: 1;
+}
+
+.ff-step-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    background-color: var(--ff-bg-alt);
+    border: 2px solid var(--ff-border);
+    color: var(--ff-text-muted);
+    flex-shrink: 0;
+    transition: all 0.3s;
+}
+
+.ff-step.active .ff-step-icon {
+    background-color: var(--ff-primary-light);
+    border-color: var(--ff-primary);
+    color: var(--ff-primary);
+}
+
+.ff-step.done .ff-step-icon {
+    background-color: var(--ff-verdict-true);
+    border-color: var(--ff-verdict-true);
+    color: #FFFFFF;
+}
+
+.ff-step-content {
+    flex-grow: 1;
+}
+
+.ff-step-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ff-text);
+}
+
+.ff-step.pending .ff-step-title {
+    color: var(--ff-text-muted);
+}
+
+.ff-step-desc {
+    font-size: 0.8rem;
+    color: var(--ff-text-secondary);
+}
+
+.ff-step-status {
+    flex-shrink: 0;
+}
+
+.ff-step-spinner {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--ff-text-muted);
+    padding: 2px 10px;
+    background-color: var(--ff-bg-alt);
+    border-radius: var(--ff-radius-sm);
+}
+
+.ff-step.active .ff-step-spinner {
+    color: var(--ff-primary);
+    background-color: var(--ff-primary-light);
+}
+
+.ff-step.active .ff-step-spinner::before {
+    content: "";
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--ff-primary);
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: ff-spin 0.7s linear infinite;
+    margin-right: 6px;
+    vertical-align: middle;
+}
+
+.ff-step.done .ff-step-spinner {
+    color: var(--ff-verdict-true);
+    background-color: var(--ff-verdict-true-bg);
+}
+
+.ff-step.done .ff-step-spinner::before {
+    content: "\\2713 ";
+    margin-right: 2px;
+    font-weight: bold;
+}
+
+@keyframes ff-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Step connectors */
+.ff-step-connector {
+    width: 2px;
+    height: 24px;
+    margin-left: 19px;
+    background-color: var(--ff-border);
+    transition: background-color 0.3s;
+}
+
+.ff-step-connector.active {
+    background-color: var(--ff-primary);
+}
+
+.ff-step-connector.done {
+    background-color: var(--ff-verdict-true);
+}
+
+/* ── Error Alert ──────────────────────────────────────────────── */
+.ff-error-alert {
+    background-color: var(--ff-verdict-false-bg);
+    border: 1px solid var(--ff-verdict-false-border);
+    border-radius: var(--ff-radius);
+    padding: 12px 16px;
+}
+
+.ff-error-content {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ff-verdict-false);
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+/* ── Result Section ───────────────────────────────────────────── */
+.ff-result-section {
+    animation: ff-fade-in 0.3s ease-out;
+}
+
+@keyframes ff-fade-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Verdict Card ─────────────────────────────────────────────── */
+.ff-verdict-card {
+    border-left: 4px solid var(--ff-verdict-unknown-border);
+}
+
+.ff-verdict-card.verdict-true {
+    border-left-color: var(--ff-verdict-true);
+}
+
+.ff-verdict-card.verdict-false {
+    border-left-color: var(--ff-verdict-false);
+}
+
+.ff-verdict-card.verdict-partially_true {
+    border-left-color: var(--ff-verdict-partial);
+}
+
+.ff-verdict-card.verdict-misleading {
+    border-left-color: var(--ff-verdict-misleading);
+}
+
+/* Verdict Badge */
+.ff-verdict-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1rem;
+    font-weight: 700;
+    padding: 8px 18px;
+    border-radius: var(--ff-radius);
+    border: 2px solid;
+}
+
+.ff-verdict-true {
+    background-color: var(--ff-verdict-true-bg);
+    color: var(--ff-verdict-true);
+    border-color: var(--ff-verdict-true-border);
+}
+
+.ff-verdict-false {
+    background-color: var(--ff-verdict-false-bg);
+    color: var(--ff-verdict-false);
+    border-color: var(--ff-verdict-false-border);
+}
+
+.ff-verdict-partially_true {
+    background-color: var(--ff-verdict-partial-bg);
+    color: var(--ff-verdict-partial);
+    border-color: var(--ff-verdict-partial-border);
+}
+
+.ff-verdict-misleading {
+    background-color: var(--ff-verdict-misleading-bg);
+    color: var(--ff-verdict-misleading);
+    border-color: var(--ff-verdict-misleading-border);
+}
+
+.ff-verdict-unknown {
+    background-color: var(--ff-verdict-unknown-bg);
+    color: var(--ff-verdict-unknown);
+    border-color: var(--ff-verdict-unknown-border);
+}
+
+.ff-verdict-summary {
+    font-size: 1.05rem;
+    color: var(--ff-text);
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+/* ── Confidence Meter ─────────────────────────────────────────── */
+.ff-confidence-block {
+    flex-shrink: 0;
+    min-width: 160px;
+}
+
+.ff-confidence-label {
+    font-size: 0.75rem;
+    color: var(--ff-text-secondary);
+    font-weight: 600;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.ff-confidence-bar-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ff-confidence-bar {
+    flex-grow: 1;
+    height: 8px;
+    background-color: var(--ff-bg-alt);
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid var(--ff-border-light);
+}
+
+.ff-confidence-fill {
+    height: 100%;
+    background-color: var(--ff-primary);
+    border-radius: 3px;
+    transition: width 0.6s ease-out;
+}
+
+.ff-confidence-value {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--ff-text);
+    min-width: 36px;
+    text-align: right;
+}
+
+/* ── Result Subtitles ─────────────────────────────────────────── */
+.ff-result-subtitle {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ff-text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--ff-border-light);
+}
+
+.ff-result-subtitle i {
+    color: var(--ff-text-secondary);
+}
+
+/* ── Explanation Text ─────────────────────────────────────────── */
+.ff-explanation-text {
+    font-size: 0.95rem;
+    color: var(--ff-text);
+    line-height: 1.7;
+}
+
+/* ── Claims List ──────────────────────────────────────────────── */
+.ff-claims-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ff-claim-item {
+    border: 1px solid var(--ff-border-light);
+    border-radius: var(--ff-radius);
+    padding: 12px 14px;
+    background-color: var(--ff-bg);
+}
+
+.ff-claim-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+}
+
+.ff-claim-text {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--ff-text);
+    line-height: 1.5;
+}
+
+.ff-claim-verdict {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: var(--ff-radius-sm);
+    white-space: nowrap;
+    border: 1px solid;
+}
+
+.ff-claim-explanation {
+    font-size: 0.82rem;
+    color: var(--ff-text-secondary);
+    line-height: 1.5;
+}
+
+/* ── Citations List ───────────────────────────────────────────── */
+.ff-citations-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ff-citation-item {
+    border: 1px solid var(--ff-border-light);
+    border-left: 3px solid var(--ff-primary);
+    border-radius: var(--ff-radius);
+    padding: 12px 14px;
+    background-color: var(--ff-bg);
+}
+
+.ff-citation-source {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--ff-primary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 4px;
+}
+
+.ff-citation-title {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--ff-text);
+    line-height: 1.4;
+    margin-bottom: 4px;
+}
+
+.ff-citation-url {
+    font-size: 0.8rem;
+    color: var(--ff-primary);
+    text-decoration: none;
+    word-break: break-all;
+}
+
+.ff-citation-url:hover {
+    text-decoration: underline;
+}
+
+.ff-citation-snippet {
+    font-size: 0.82rem;
+    color: var(--ff-text-secondary);
+    margin-top: 6px;
+    line-height: 1.5;
+}
+
+/* ── Categories ──────────────────────────────────────────────── */
+.ff-categories-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ff-category-tag {
+    background-color: var(--ff-primary-light);
+    color: var(--ff-primary);
+    font-size: 0.8rem;
+    font-weight: 500;
+    padding: 4px 12px;
+    border-radius: 20px;
+    border: 1px solid #BFDBFE;
+}
+
+/* ── Share Label ──────────────────────────────────────────────── */
+.ff-share-label {
+    font-size: 0.85rem;
+    color: var(--ff-text-secondary);
+    font-weight: 500;
+}
+
+/* ── Stats Section ─────────────────────────────────────────────── */
+.ff-stat-card {
+    text-align: center;
+    padding: 1.25rem 1rem;
+}
+
+.ff-stat-value {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--ff-text);
+    line-height: 1.2;
+}
+
+.ff-stat-label {
+    font-size: 0.8rem;
+    color: var(--ff-text-secondary);
+    margin-top: 4px;
+    font-weight: 500;
+}
+
+.ff-stat-true .ff-stat-value { color: var(--ff-verdict-true); }
+.ff-stat-false .ff-stat-value { color: var(--ff-verdict-false); }
+.ff-stat-other .ff-stat-value { color: var(--ff-secondary); }
+
+/* ── History Section ──────────────────────────────────────────── */
+.ff-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ff-history-item {
+    background-color: var(--ff-surface);
+    border: 1px solid var(--ff-border);
+    border-radius: var(--ff-radius);
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.ff-history-item:hover {
+    border-color: var(--ff-primary);
+    background-color: var(--ff-surface-hover);
+}
+
+.ff-history-verdict {
+    width: 4px;
+    align-self: stretch;
+    border-radius: 2px;
+    flex-shrink: 0;
+}
+
+.ff-history-verdict.true { background-color: var(--ff-verdict-true); }
+.ff-history-verdict.false { background-color: var(--ff-verdict-false); }
+.ff-history-verdict.partially_true { background-color: var(--ff-verdict-partial); }
+.ff-history-verdict.misleading { background-color: var(--ff-verdict-misleading); }
+.ff-history-verdict.unverifiable,
+.ff-history-verdict.unknown { background-color: var(--ff-verdict-unknown); }
+
+.ff-history-content {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.ff-history-query {
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--ff-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ff-history-meta {
+    font-size: 0.75rem;
+    color: var(--ff-text-muted);
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ff-history-badge {
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: var(--ff-radius-sm);
+    border: 1px solid;
+}
+
+.ff-history-empty {
+    text-align: center;
+    padding: 2rem;
+    color: var(--ff-text-muted);
+    font-size: 0.9rem;
+}
+
+/* ── Footer ───────────────────────────────────────────────────── */
+.ff-footer {
+    background-color: #1A2332;
+    color: #94A3B8;
+    border-top: 3px solid #0F172A;
+    margin-top: 2rem;
+}
+
+.ff-footer-brand {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #CBD5E1;
+}
+
+.ff-footer-disclaimer {
+    font-size: 0.78rem;
+    color: #64748B;
+}
+
+/* ── Toast ────────────────────────────────────────────────────── */
+.ff-toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background-color: #1F2937;
+    color: #FFFFFF;
+    padding: 12px 20px;
+    border-radius: var(--ff-radius);
+    font-size: 0.85rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 9999;
+    box-shadow: var(--ff-shadow-md);
+    animation: ff-toast-in 0.2s ease-out;
+}
+
+.ff-toast i {
+    color: var(--ff-verdict-true);
+    font-size: 1.1rem;
+}
+
+@keyframes ff-toast-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Responsive ───────────────────────────────────────────────── */
+@media (max-width: 768px) {
+    .ff-brand {
+        font-size: 1.15rem;
+    }
+
+    .ff-tagline {
+        font-size: 0.7rem;
+    }
+
+    .ff-confidence-block {
+        min-width: 100%;
+    }
+
+    .ff-step-desc {
+        display: none;
+    }
+
+    .ff-verdict-badge {
+        font-size: 0.9rem;
+        padding: 6px 14px;
+    }
+
+    .ff-stat-value {
+        font-size: 1.5rem;
+    }
+}
+
+@media (max-width: 576px) {
+    .ff-examples {
+        gap: 6px;
+    }
+
+    .ff-example-chip {
+        font-size: 0.75rem;
+        padding: 3px 10px;
+    }
+
+    .ff-card-body {
+        padding: 1rem;
+    }
+
+    .ff-share-label {
+        width: 100%;
+        margin-bottom: 4px;
+    }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   Part 2 — OCR Image Upload • Voice Input • Audio Playback
+                • PNG Verdict Poster • Webhook UI polish
+   ════════════════════════════════════════════════════════════════ */
+
+/* ── Hidden poster canvas (off-screen, never shown to user) ──── */
+#verdictPosterCanvas {
+    position: fixed;
+    top: -9999px;
+    left: -9999px;
+    pointer-events: none;
+    visibility: hidden;
+}
+
+/* ── Input group: textarea + mic button side-by-side ─────────── */
+.ff-input-with-mic {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.ff-input-with-mic .ff-textarea {
+    flex: 1 1 auto;
+    min-width: 0;        /* flex shrink correctly */
+}
+
+/* ── Microphone button ────────────────────────────────────────── */
+.ff-mic-btn {
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: var(--ff-bg-alt);
+    border: 1px solid var(--ff-border);
+    color: var(--ff-text-secondary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+    overflow: hidden;      /* keep pulse within circle */
+    padding: 0;
+}
+
+/* Hide the text label — keep it accessible but invisible */
+.ff-mic-btn > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.ff-mic-btn:hover {
+    background-color: var(--ff-primary-light);
+    border-color: var(--ff-primary);
+    color: var(--ff-primary);
+}
+
+.ff-mic-icon {
+    font-size: 1.3rem;
+    line-height: 1;
+    position: relative;
+    z-index: 1;
+}
+
+/* Recording pulse ring (shown only while .is-listening) */
+.ff-mic-pulse {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background-color: transparent;
+    pointer-events: none;
+}
+
+.ff-mic-btn.is-listening {
+    background-color: #FEE2E2;
+    border-color: var(--ff-verdict-false);
+    color: var(--ff-verdict-false);
+}
+
+.ff-mic-btn.is-listening .ff-mic-pulse {
+    animation: ff-mic-ring 1s ease-out infinite;
+}
+
+@keyframes ff-mic-ring {
+    0%   { box-shadow: 0 0 0 0 rgba(185, 28, 28, 0.35); }
+    70%  { box-shadow: 0 0 0 10px rgba(185, 28, 28, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(185, 28, 28, 0); }
+}
+
+/* ── Image drop-zone ──────────────────────────────────────────── */
+.ff-dropzone {
+    border: 2px dashed var(--ff-border);
+    border-radius: var(--ff-radius);
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    background-color: var(--ff-bg);
+    transition: border-color 0.15s, background-color 0.15s;
+    cursor: pointer;
+}
+
+.ff-dropzone:hover,
+.ff-dropzone.is-dragover {
+    border-color: var(--ff-primary);
+    background-color: var(--ff-primary-light);
+}
+
+.ff-dropzone-hint {
+    font-size: 0.8rem;
+    color: var(--ff-text-muted);
+}
+
+/* ── Image preview (thumbnail inside the drop-zone) ──────────── */
+.ff-image-preview {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding-top: 8px;
+    border-top: 1px solid var(--ff-border-light);
+}
+
+.ff-image-preview img {
+    height: 72px;
+    width: 72px;
+    object-fit: cover;
+    border-radius: var(--ff-radius-sm);
+    border: 1px solid var(--ff-border);
+    flex-shrink: 0;
+}
+
+/* ── OCR extracted-text badge (shown above verdict card) ─────── */
+.ff-ocr-badge {
+    background-color: #EEF2FF;   /* very light indigo — no gradient */
+    border: 1px solid #C7D2FE;
+    border-left: 4px solid #4F46E5;
+    border-radius: var(--ff-radius);
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    font-size: 0.85rem;
+}
+
+.ff-ocr-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #4F46E5;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 4px;
+}
+
+.ff-ocr-badge p {
+    color: var(--ff-text);
+    line-height: 1.5;
+    word-break: break-word;
+}
+
+/* ── Listen verdict button ────────────────────────────────────── */
+.ff-listen-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+}
+
+.ff-listen-btn.is-playing {
+    background-color: #FEF9C3;
+    border-color: #EAB308;
+    color: #92400E;
+}
+
+/* ── Download poster button ───────────────────────────────────── */
+.ff-btn-poster {
+    background-color: #1A2332;
+    border: 1px solid #374151;
+    color: #E2E8F0;
+    font-weight: 500;
+    font-size: 0.85rem;
+    padding: 6px 16px;
+    border-radius: var(--ff-radius);
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+.ff-btn-poster:hover {
+    background-color: #0F172A;
+    color: #FFFFFF;
+}
+
+/* ── Responsive adjustments for new Part 2 elements ─────────── */
+@media (max-width: 768px) {
+    .ff-input-with-mic {
+        flex-direction: column;
+    }
+
+    .ff-mic-btn {
+        width: 40px;
+        height: 40px;
+        align-self: flex-end;
+    }
+
+    .ff-dropzone {
+        padding: 10px 12px;
+    }
+
+    .ff-ocr-badge {
+        font-size: 0.8rem;
+    }
+}
+
+@media (max-width: 576px) {
+    .ff-btn-poster {
+        font-size: 0.78rem;
+        padding: 5px 12px;
+    }
+}
