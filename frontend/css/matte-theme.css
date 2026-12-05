@@ -432,10 +432,11 @@ body {
     background-color: var(--ff-verdict-true-bg);
 }
 
+/* The done-state checkmark is rendered by app.js as a real "✓ " prefix
+   on the step badge text (the old "\\2713 " escape here rendered as the
+   literal text "\2713" instead of a checkmark). */
 .ff-step.done .ff-step-spinner::before {
-    content: "\\2713 ";
-    margin-right: 2px;
-    font-weight: bold;
+    content: none;
 }
 
 @keyframes ff-spin {

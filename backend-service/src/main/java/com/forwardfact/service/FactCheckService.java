@@ -88,15 +88,31 @@ public class FactCheckService {
 
             if (response == null) {
                 log.error("AI service returned null response");
-                return buildErrorResponse(request, "AI service returned an empty response.");
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "AI service returned an empty response.");
             }
 
-            log.info("AI service verdict: {} (confidence: {})",
-                    response.getVerdict(), response.getConfidence());
+            log.info("AI service verdict: {} source={} confidence={}",
+                    response.getVerdict(),
+                    response.getVerdictLabel(),
+                    response.getConfidence());
 
+        } catch (ResponseStatusException rse) {
+            throw rse;
+        } catch (org.springframework.web.client.RestClientResponseException rcre) {
+            int code = rcre.getStatusCode().value();
+            String body = rcre.getResponseBodyAsString();
+            if (code == 503 || code == 502) {
+                log.error("AI service returned {}: {}", code, body);
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "AI verification service unavailable: " + body);
+            }
+            log.error("AI service HTTP {}: {}", code, body);
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "AI service error " + code + ": " + body);
         } catch (Exception e) {
-            log.error("Failed to call AI service: {}", e.getMessage(), e);
-            return buildErrorResponse(request,
+            log.error("Failed to reach AI service: {}", e.getMessage(), e);
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Could not reach the AI analysis service: " + e.getMessage());
         }
 

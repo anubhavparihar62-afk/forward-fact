@@ -44,6 +44,7 @@ const App = (function () {
     // ── State ─────────────────────────────────────────────────────
     let isChecking = false;      // true while an API call is in-flight
     let isSubmitting = false;    // hard lock: true from button-down until finally block
+    let appLanguage = 'en';      // synchronized language for all API requests
     let historyPage = 0;
     const HISTORY_PAGE_SIZE = 10;
     let currentResult = null;
@@ -137,24 +138,36 @@ const App = (function () {
         // Clear button
         elements.clearBtn.addEventListener('click', handleClear);
 
-        // Language toggle
+        // ── Unified language control ─────────────────────────────
+        // Single source of truth for the app language. Both the top-right
+        // EN/हिं buttons and the lower "Language:" dropdown route through
+        // setAppLanguage so they can never drift out of sync.
         elements.langBtns.forEach(function (btn) {
             btn.addEventListener('click', function () {
-                const lang = btn.getAttribute('data-lang');
-                I18n.setLanguage(lang);
-                localStorage.setItem('ff_lang', lang);
+                setAppLanguage(btn.getAttribute('data-lang'));
             });
         });
 
-        // Sync language select with I18n
-        document.addEventListener('languagechange', function (e) {
-            elements.languageSelect.value = e.detail.lang;
+        elements.languageSelect.addEventListener('change', function () {
+            setAppLanguage(this.value);
         });
 
-        // Language select change
-        elements.languageSelect.addEventListener('change', function () {
-            I18n.setLanguage(this.value);
-            localStorage.setItem('ff_lang', this.value);
+        // Auto-detect Devanagari/English while typing or pasting.
+        // 'input' covers typing and paste in modern browsers; the explicit
+        // 'paste' listener guarantees the switch on older ones too.
+        elements.queryInput.addEventListener('input', autoDetectLanguage);
+        elements.queryInput.addEventListener('paste', function () {
+            // Wait a tick so the pasted content is in the textarea value.
+            setTimeout(autoDetectLanguage, 0);
+        });
+
+        // Keep external language changes (URL param, i18n init) in sync.
+        document.addEventListener('languagechange', function (e) {
+            appLanguage = e.detail.lang;
+            elements.languageSelect.value = appLanguage;
+            elements.langBtns.forEach(function (btn) {
+                btn.classList.toggle('active', btn.getAttribute('data-lang') === appLanguage);
+            });
         });
 
         // Example chips
@@ -164,6 +177,7 @@ const App = (function () {
                 const text = EXAMPLES[exampleKey];
                 if (text) {
                     elements.queryInput.value = text;
+                    autoDetectLanguage();
                     elements.queryInput.focus();
                 }
             });
@@ -230,6 +244,54 @@ const App = (function () {
     }
 
     // ═══════════════════════════════════════════════════════════════
+    // Unified Language Control
+    // ═══════════════════════════════════════════════════════════════
+
+    /**
+     * Set the application language ('en' | 'hi') from any control:
+     * top-right EN/हिं buttons, the lower Language: dropdown, automatic
+     * script detection, history items, or URL params.
+     *
+     * Keeps every control in sync and stores the language so API requests
+     * always send the synchronized value.
+     */
+    function setAppLanguage(lang) {
+        if (lang !== 'en' && lang !== 'hi') lang = 'en';
+        appLanguage = lang;
+
+        // 1. Persist preference
+        try { localStorage.setItem('ff_lang', lang); } catch (e) { /* private mode */ }
+
+        // 2. Apply all i18n UI translations (this also toggles the
+        //    top-right button active classes and the dropdown value
+        //    inside I18n.updateDOM).
+        I18n.setLanguage(lang);
+
+        // 3. Belt-and-braces explicit sync of both controls (I18n already
+        //    does this, but setAppLanguage must be authoritative even if
+        //    the languagechange event is swallowed by an early listener).
+        elements.languageSelect.value = lang;
+        elements.langBtns.forEach(function (btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-lang') === lang);
+        });
+    }
+
+    /**
+     * Detect the script of the current textarea content and switch the
+     * whole UI accordingly:
+     *   - any Devanagari char  → 'hi'
+     *   - Latin text (3+ letters) and no Devanagari → 'en'
+     */
+    function autoDetectLanguage() {
+        const text = elements.queryInput.value || '';
+        if (/[\u0900-\u097F]/.test(text)) {
+            if (appLanguage !== 'hi') setAppLanguage('hi');
+        } else if (/[A-Za-z]{3,}/.test(text)) {
+            if (appLanguage !== 'en') setAppLanguage('en');
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
     // Fact Check Handler
     // ═══════════════════════════════════════════════════════════════
 
@@ -247,7 +309,9 @@ const App = (function () {
             return;
         }
 
-        const language = elements.languageSelect.value;
+        // Always send the synchronized language (kept in sync by
+        // setAppLanguage from the buttons, dropdown, and auto-detection).
+        const language = appLanguage;
 
         // Set both locks synchronously before the first await so a rapid
         // double-click cannot sneak a second request through.
@@ -369,7 +433,8 @@ const App = (function () {
         const statusEl = stepEl.querySelector('.ff-step-spinner');
         if (!statusEl) return;
         if (state === 'done') {
-            statusEl.textContent = I18n.t('done');
+            // Actual checkmark character — never an escaped literal like "\u2713".
+            statusEl.textContent = '✓ ' + I18n.t('done');
         } else if (state === 'active') {
             statusEl.textContent = I18n.t('active');
         } else {
@@ -437,15 +502,7 @@ const App = (function () {
         }
 
         // Citations
-        if (response.citations && response.citations.length > 0) {
-            elements.citationsSection.hidden = false;
-            elements.citationsList.innerHTML = '';
-            response.citations.forEach(function (citation) {
-                elements.citationsList.appendChild(createCitationElement(citation));
-            });
-        } else {
-            elements.citationsSection.hidden = true;
-        }
+        renderCitations(response);
 
         // Categories
         if (response.categories && response.categories.length > 0) {
@@ -479,6 +536,99 @@ const App = (function () {
             'UNVERIFIABLE': 'bi-question-circle-fill',
         };
         return map[verdict] || 'bi-question-circle-fill';
+    }
+
+    // ── Citation relevance for debunked claims ─────────────────────
+    // Generic English/finance words that appear in almost every corpus
+    // document and must NOT count as a topical match.
+    const CITATION_STOPWORDS = new Set([
+        'the', 'and', 'for', 'with', 'that', 'this', 'from', 'will', 'been',
+        'have', 'has', 'are', 'was', 'were', 'their', 'them', 'all', 'any',
+        'per', 'under', 'over', 'into', 'about', 'claim', 'claims', 'fake',
+        'scheme', 'schemes', 'government', 'india', 'govt', 'official',
+        'rate', 'interest', 'annual', 'year', 'years', 'per', 'every',
+        'citizen', 'citizens', 'given', 'giving', 'rupees', 'amount',
+        'installment', 'installments', 'released', 'notification',
+        'public', 'advisory', 'advisories', 'press', 'release', 'fact',
+        'check', 'news', 'viral', 'message', 'against', 'verified',
+        'debunked', 'false', 'true',
+    ]);
+
+    /**
+     * Extract meaningful topic tokens (lowercase, ≥4 chars, no stopwords,
+     * no pure numbers) from a piece of text.
+     */
+    function topicTokens(text) {
+        const raw = String(text || '').toLowerCase().split(/[^a-z0-9₹%.\-]+/);
+        const tokens = new Set();
+        raw.forEach(function (tok) {
+            tok = tok.replace(/^[.\-]+|[.\-]+$/g, '');
+            if (tok.length >= 4 && !/^\d+(\.\d+)?%?$/.test(tok) && !CITATION_STOPWORDS.has(tok)) {
+                tokens.add(tok);
+            }
+        });
+        return tokens;
+    }
+
+    /**
+     * True when at least one citation shares a meaningful topic token with
+     * the user's claim (e.g. "pm-kisan" in both). An SSY interest-rate
+     * document under an online-transaction-charge rumor shares no token
+     * and is therefore treated as unrelated.
+     */
+    function citationMatchesQuery(query, citations) {
+        const queryTokens = topicTokens(query);
+        if (queryTokens.size === 0) return true; // nothing to match on — keep citations
+        return citations.some(function (cit) {
+            const citTokens = topicTokens(
+                (cit.title || '') + ' ' + (cit.snippet || '') + ' ' + (cit.source || '')
+            );
+            for (const tok of citTokens) {
+                if (queryTokens.has(tok)) return true;
+                // also catch "kisan" vs "pm-kisan" style containment
+                for (const q of queryTokens) {
+                    if (q.length >= 5 && (tok.indexOf(q) !== -1 || q.indexOf(tok) !== -1)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        });
+    }
+
+    /**
+     * Render the Sources & Citations section. For debunked (FALSE /
+     * MISLEADING / PARTIALLY_TRUE) verdicts, citations that are unrelated
+     * to the claim topic are replaced with a plain statement that no
+     * supporting government notification exists.
+     */
+    function renderCitations(response) {
+        const citations = response.citations || [];
+        const debunked = ['FALSE', 'MISLEADING', 'PARTIALLY_TRUE'].indexOf(response.verdict) !== -1;
+
+        if (citations.length === 0) {
+            elements.citationsSection.hidden = true;
+            elements.citationsList.innerHTML = '';
+            return;
+        }
+
+        if (debunked && !citationMatchesQuery(response.query || elements.queryInput.value, citations)) {
+            // Unrelated scheme documents (e.g. SSY interest rate under an
+            // online-transaction rumor) must not be shown as citations.
+            elements.citationsSection.hidden = false;
+            elements.citationsList.innerHTML = '';
+            const note = document.createElement('div');
+            note.className = 'ff-citation-item ff-citation-note';
+            note.textContent = I18n.t('no_relevant_citations');
+            elements.citationsList.appendChild(note);
+            return;
+        }
+
+        elements.citationsSection.hidden = false;
+        elements.citationsList.innerHTML = '';
+        citations.forEach(function (citation) {
+            elements.citationsList.appendChild(createCitationElement(citation));
+        });
     }
 
     function createClaimElement(claim) {
@@ -583,6 +733,7 @@ const App = (function () {
                 transcript += event.results[i][0].transcript;
             }
             elements.queryInput.value = transcript.trim();
+            autoDetectLanguage();
         };
         speechRecognition.onerror = function () {
             isListening = false;
@@ -944,7 +1095,7 @@ const App = (function () {
         div.addEventListener('click', function () {
             elements.queryInput.value = item.query || '';
             if (item.language) {
-                elements.languageSelect.value = item.language;
+                setAppLanguage(item.language);
             }
             elements.queryInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
             elements.queryInput.focus();
@@ -1044,9 +1195,15 @@ const App = (function () {
         }
         const lang = params.get('lang');
         if (lang && (lang === 'en' || lang === 'hi')) {
-            I18n.setLanguage(lang);
-            elements.languageSelect.value = lang;
+            setAppLanguage(lang);
+        } else {
+            // Sync state with whatever I18n restored from localStorage /
+            // browser language during its own init.
+            appLanguage = I18n.current();
+            elements.languageSelect.value = appLanguage;
         }
+        // If a query was pre-filled, detect its script.
+        if (q) autoDetectLanguage();
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -1074,5 +1231,8 @@ const App = (function () {
         init();
     }
 
-    return { init: init };
+    return { init: init, setAppLanguage: setAppLanguage, _citationMatchesQuery: citationMatchesQuery };
 })();
+
+// Expose for console debugging and integration tests.
+window.App = App;

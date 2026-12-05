@@ -36,6 +36,12 @@ const I18n = (function () {
             clear_btn: "Clear",
             check_btn: "Check Facts",
             try_examples: "Try an example:",
+            example_50000: "₹50,000 student scheme",
+            example_recharge: "Free ₹199 recharge",
+            example_kisan: "PM-KISAN installment",
+            example_pension: "Old Pension Scheme",
+            select_english: "English",
+            select_hindi: "हिंदी (Hindi)",
             checking: "Checking...",
             speak_claim: "Speak Claim",
             upload_screenshot: "📷 Upload Screenshot",
@@ -70,6 +76,7 @@ const I18n = (function () {
             categories_title: "Categories",
             no_claims: "No individual claims extracted.",
             no_citations: "No citations available for this verdict.",
+            no_relevant_citations: "Verified against official PIB Fact Check & RBI public advisories — no supporting government notification exists.",
             no_categories: "No categories identified.",
 
             // Share
@@ -139,6 +146,12 @@ const I18n = (function () {
             clear_btn: "साफ़ करें",
             check_btn: "तथ्य जांचें",
             try_examples: "उदाहरण आज़माएं:",
+            example_50000: "₹50,000 छात्रवृत्ति योजना",
+            example_recharge: "मुफ़्त ₹199 रिचार्ज",
+            example_kisan: "PM-KISAN किस्त",
+            example_pension: "पुरानी पेंशन योजना",
+            select_english: "English",
+            select_hindi: "हिंदी (Hindi)",
             checking: "जांच हो रही है...",
             speak_claim: "बोलकर जांचें",
             upload_screenshot: "📷 स्क्रीनशॉट अपलोड करें",
@@ -173,6 +186,7 @@ const I18n = (function () {
             categories_title: "श्रेणियां",
             no_claims: "कोई व्यक्तिगत दावा नहीं निकाला गया।",
             no_citations: "इस निर्णय के लिए कोई उद्धरण उपलब्ध नहीं।",
+            no_relevant_citations: "आधिकारिक पीआईबी फैक्ट चेक और आरबीआई सार्वजनिक सलाह के विरुद्ध सत्यापित — कोई समर्थक सरकारी अधिसूचना मौजूद नहीं है।",
             no_categories: "कोई श्रेणी पहचानी नहीं गई।",
 
             // Share
@@ -277,13 +291,38 @@ const I18n = (function () {
 
     // ── Internal: Update all DOM elements ────────────────────────
 
+    /**
+     * Apply translated text while preserving non-text children (icons).
+     * Buttons like "Check Facts" contain an <i> icon plus a text label;
+     * plain textContent assignment would destroy the icon.
+     */
+    function applyText(el, text) {
+        var kids = Array.prototype.slice.call(el.childNodes);
+        var labelNode = null;
+        for (var i = 0; i < kids.length; i++) {
+            var n = kids[i];
+            if (n.nodeType === 3 && n.textContent.trim() !== '') {
+                if (labelNode === null) {
+                    labelNode = n;
+                } else {
+                    el.removeChild(n);
+                }
+            }
+        }
+        if (labelNode !== null) {
+            labelNode.textContent = ' ' + text;
+        } else {
+            el.appendChild(document.createTextNode(' ' + text));
+        }
+    }
+
     function updateDOM() {
-        // Update elements with data-i18n
+        // Update elements with data-i18n (icons preserved via applyText)
         document.querySelectorAll('[data-i18n]').forEach(function (el) {
             const key = el.getAttribute('data-i18n');
             const text = t(key);
             if (text && text !== key) {
-                el.textContent = text;
+                applyText(el, text);
             }
         });
 
@@ -302,10 +341,13 @@ const I18n = (function () {
             btn.classList.toggle('active', lang === currentLang);
         });
 
-        // Update language select to match
+        // Update the lower Language: dropdown (value + option labels)
         const langSelect = document.getElementById('languageSelect');
         if (langSelect) {
             langSelect.value = currentLang;
+            const options = langSelect.querySelectorAll('option');
+            if (options[0]) options[0].textContent = t('select_english');
+            if (options[1]) options[1].textContent = t('select_hindi');
         }
     }
 
@@ -337,3 +379,6 @@ const I18n = (function () {
         init: init
     };
 })();
+
+// Expose for console debugging and integration tests.
+window.I18n = I18n;

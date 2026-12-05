@@ -25,7 +25,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from config import get_mongo_db, get_settings
 from embedding_service import embed_text, is_available as emb_available
-from llm_service import extract_claims, synthesize_verdict
+from llm_service import extract_claims, synthesize_verdict, GeminiUnavailable
 from rag_service import retrieve
 from schemas import (
     AnalyzeRequest,
@@ -104,7 +104,11 @@ async def health():
 def run_analysis(query: str, language: str,
                  extracted_text: Optional[str] = None,
                  raw_ocr_text: Optional[str] = None) -> AnalyzeResponse:
-    """Shared RAG + verdict pipeline used by text and image endpoints."""
+    """Shared RAG + verdict pipeline used by text and image endpoints.
+
+    Raises GeminiUnavailable (→ HTTP 503) if the LLM is not configured or fails.
+    Never fabricates a verdict.
+    """
     log.info("=" * 60)
     log.info("New analysis request")
     log.info("  Query: %s", query[:100])
@@ -129,7 +133,9 @@ def run_analysis(query: str, language: str,
     log.info("── Step 3: Claim extraction ──")
     extracted = extract_claims(query, language)
 
-    log.info("── Step 4: Verdict synthesis ──")
+    log.info("── Step 4: Verdict synthesis (Gemini LLM) ──")
+    # synthesize_verdict raises GeminiUnavailable on any LLM failure.
+    # main.py catches it and returns HTTP 503 — no hardcoded fallback.
     verdict_result = synthesize_verdict(
         query=query,
         language=language,
@@ -142,8 +148,8 @@ def run_analysis(query: str, language: str,
                                extracted_text=extracted_text,
                                raw_ocr_text=raw_ocr_text)
 
-    log.info("✓ Analysis complete: verdict=%s confidence=%.2f",
-             response.verdict, response.confidence)
+    log.info("✓ Analysis complete: verdict=%s source=%s confidence=%.2f",
+             response.verdict, response.verdict_source, response.confidence)
     log.info("=" * 60)
     return response
 
@@ -164,7 +170,20 @@ async def analyze(request: AnalyzeRequest):
     Audit logging to user_queries is intentionally not done here. The Spring
     Boot backend is the single writer for that collection.
     """
-    return run_analysis(request.query, request.language)
+    try:
+        return run_analysis(request.query, request.language)
+    except GeminiUnavailable as exc:
+        log.error("LLM unavailable — returning 503: %s", exc.reason)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "error": "AI verification service unavailable",
+                "reason": exc.reason,
+                "hint": "Set a valid GEMINI_API_KEY in .env — an AI Studio key "
+                        "(starts with 'AIza...') or a Vertex AI Express key "
+                        "(starts with 'AQ....')",
+            },
+        )
 
 
 @app.post("/internal/analyze-image", response_model=AnalyzeResponse)
@@ -213,8 +232,21 @@ async def analyze_image(
         )
 
     log.info("OCR text (%d chars, cleaned): %s", len(extracted), extracted[:120])
-    return run_analysis(extracted, language, extracted_text=extracted,
-                        raw_ocr_text=ocr_raw)
+    try:
+        return run_analysis(extracted, language, extracted_text=extracted,
+                            raw_ocr_text=ocr_raw)
+    except GeminiUnavailable as exc:
+        log.error("LLM unavailable for image request — returning 503: %s", exc.reason)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "error": "AI verification service unavailable",
+                "reason": exc.reason,
+                "extractedText": extracted,
+                "hint": "Set a valid GEMINI_API_KEY in .env — AI Studio ('AIza...') "
+                        "or Vertex AI Express ('AQ....')",
+            },
+        )
 
 
 # ──────────────────────────────────────────────────────────────
@@ -287,7 +319,7 @@ def _build_response(
         cache_hit=False,
         extracted_text=extracted_text,
         raw_ocr_text=raw_ocr_text,
-        verdict_source=verdict_result.get("verdict_source", "rule_based_fallback"),
+        verdict_source=verdict_result.get("verdict_source", "gemini_llm"),
     )
 
 
@@ -330,13 +362,25 @@ def _save_audit_log(request: AnalyzeRequest, response: AnalyzeResponse):
 
 @app.on_event("startup")
 async def startup_event():
-    """Pre-warm the embedding model on startup."""
+    """Pre-warm the embedding model on startup and log key configuration."""
     log.info("=" * 60)
     log.info("Forward Fact — AI Service starting...")
     log.info("  Version: %s", settings.APP_VERSION)
-    log.info("  LLM Provider: %s (available: %s)",
-             settings.LLM_PROVIDER, settings.llm_available)
+    log.info("  LLM Provider: %s", settings.LLM_PROVIDER)
     log.info("  Embedding Model: %s", settings.EMBEDDING_MODEL_NAME)
+
+    # ── API key status ─────────────────────────────────────────
+    from llm_service import _masked_key
+    key = settings.GEMINI_API_KEY
+    if not key:
+        log.warning("  GEMINI_API_KEY: *** NOT SET *** — all fact-checks will return HTTP 503. "
+                    "Get a free key at https://aistudio.google.com/apikey")
+    elif key.startswith("AQ."):
+        log.info("  GEMINI_API_KEY: %s — AI Studio key (AQ....)", _masked_key(key))
+        log.info("  GEMINI_MODEL: %s", settings.GEMINI_MODEL)
+    else:
+        log.info("  GEMINI_API_KEY: %s — AI Studio key (AIza...)", _masked_key(key))
+        log.info("  GEMINI_MODEL: %s", settings.GEMINI_MODEL)
     log.info("=" * 60)
 
     # Pre-load embedding model

@@ -115,8 +115,9 @@ class AnalyzeResponse(BaseModel):
         description="Raw text exactly as read by OCR before cleanup",
     )
     verdict_source: str = Field(
-        "fallback",
-        description="Which engine produced the verdict: 'gemini_llm' or 'rule_based_fallback'",
+        "gemini_llm",
+        description="Which engine produced the verdict: 'gemini_llm' (no fallback exists; "
+                    "LLM failures surface as HTTP 503 instead of a fabricated verdict)",
     )
 
 

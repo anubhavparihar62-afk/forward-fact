@@ -1,4 +1,4 @@
-"""
+﻿"""
 llm_service.py — Forward Fact — The Narrative
 =============================================
 
@@ -18,8 +18,10 @@ Supports two LLM providers:
   - Google Gemini (strict JSON mode via response_mime_type)
   - Llama 3 (via Groq OpenAI-compatible endpoint, JSON instructed in prompt)
 
-If no LLM API key is configured, falls back to a rule-based verdict
-inferred from the retrieved documents' metadata.
+There is NO rule-based or hardcoded verdict fallback. If the LLM key is
+missing, invalid, over quota, or the network fails, GeminiUnavailable is
+raised and the API layer returns HTTP 503 with the exact reason — a verdict
+is never fabricated from document metadata.
 """
 
 import json
@@ -81,87 +83,119 @@ def _complete_sentences(text: str, max_chars: int = 220) -> str:
 # LLM Provider Abstraction
 # ──────────────────────────────────────────────────────────────
 
-def _call_gemini(prompt: str, system_instruction: str = "") -> Optional[str]:
-    """
-    Call Google Gemini API (AI Studio) with strict JSON mode.
-    Supports google-generativeai 0.3.x and 0.4.x+.
+# Gemini HTTP status codes that indicate a retryable/unavailable LLM
+class GeminiUnavailable(Exception):
+    """Raised when the Gemini LLM cannot produce a verdict (bad key, quota, network).
+    The API layer converts this to HTTP 503 with a clear message — we never
+    fabricate a verdict in this situation."""
 
-    IMPORTANT: This requires an AI Studio key (starts with "AIza...").
-    A Vertex AI / Google Cloud OAuth token (starts with "AQ." or "ya29.")
-    will be rejected immediately — the caller falls back to _rule_based_verdict.
-    """
-    if not settings.GEMINI_API_KEY:
-        log.warning("Gemini: GEMINI_API_KEY is not set — skipping LLM call")
-        return None
+    def __init__(self, reason: str):
+        self.reason = reason
+        super().__init__(f"AI verification service unavailable: {reason}")
 
-    # Fast-fail: Vertex AI / Cloud OAuth tokens start with "AQ." or "ya29."
-    # and are NOT valid for the Gemini AI Studio endpoint.
-    key_prefix = settings.GEMINI_API_KEY[:6]
-    if not settings.GEMINI_API_KEY.startswith("AIza"):
-        log.warning(
-            "Gemini: GEMINI_API_KEY starts with %r — this looks like a "
-            "Vertex AI / Google Cloud token, not an AI Studio key. "
-            "AI Studio keys always start with 'AIza'. "
-            "Get a valid key at https://aistudio.google.com/apikey. "
-            "Skipping LLM call and using rule-based verdict.",
-            key_prefix,
+
+def _masked_key(key: str) -> str:
+    if not key:
+        return "<not set>"
+    if len(key) <= 10:
+        return key[:3] + "..."
+    return key[:6] + "..." + key[-4:]
+
+
+def _call_gemini(prompt: str, system_instruction: str = "") -> str:
+    """
+    Call Google Gemini via the official google-genai SDK with strict JSON mode.
+
+    Uses the `google-genai` package (the new unified SDK — `from google import genai`),
+    model from settings (default gemini-2.5-flash), response_mime_type="application/json",
+    temperature 0.1 for deterministic verdicts.
+
+    Raises GeminiUnavailable (converted to HTTP 503 by main.py) when the key is
+    missing/invalid, quota is exhausted, or the network fails. NEVER returns a
+    fabricated verdict — there is no silent fallback path.
+    """
+    key = settings.GEMINI_API_KEY
+
+    if not key:
+        raise GeminiUnavailable(
+            "GEMINI_API_KEY is not set. Get a free key at "
+            "https://aistudio.google.com/apikey and set it in .env"
         )
-        return None
 
     try:
-        import google.generativeai as genai
-        genai.configure(api_key=settings.GEMINI_API_KEY)
+        from google import genai as genai_sdk
+    except ImportError:
+        raise GeminiUnavailable(
+            "google-genai SDK is not installed. Run: pip install google-genai"
+        )
 
-        try:
-            import importlib.metadata
-            genai_version = tuple(
-                int(x) for x in
-                importlib.metadata.version("google-generativeai").split(".")[:2]
-            )
-        except Exception:
-            genai_version = (0, 3)
+    try:
+        # Always use the standard Gemini Developer API (generativelanguage.googleapis.com).
+        # New AI Studio free-tier keys can start with "AQ." and still target the
+        # Developer API — routing them via vertexai=True hits a billing-required
+        # Vertex endpoint, so the default client is used for all key types.
+        client = genai_sdk.Client(api_key=key)
+        log.info("Gemini client: Developer API mode (key=%s)", _masked_key(key))
+        log.info("Gemini request: model=%s key=%s prompt=%d chars",
+                 settings.GEMINI_MODEL, _masked_key(key), len(prompt))
 
-        if genai_version >= (0, 4) and system_instruction:
-            model = genai.GenerativeModel(
-                settings.GEMINI_MODEL,
-                system_instruction=system_instruction,
-            )
-            full_prompt = prompt
-        else:
-            model = genai.GenerativeModel(settings.GEMINI_MODEL)
-            if system_instruction:
-                full_prompt = (
-                    f"[SYSTEM INSTRUCTION]: {system_instruction}\n\n"
-                    f"[USER REQUEST]:\n{prompt}"
+        response = client.models.generate_content(
+            model=settings.GEMINI_MODEL,
+            contents=prompt if not system_instruction
+                else f"[SYSTEM]: {system_instruction}\n\n[USER]:\n{prompt}",
+            config={
+                "response_mime_type": "application/json",
+                "temperature": 0.1,
+                "max_output_tokens": 2048,
+            },
+        )
+
+        result_text = (response.text or "").strip()
+        if not result_text:
+            # Try candidate parts (blocked/empty responses)
+            parts = getattr(getattr(response, "candidates", [None])[0],
+                            "content", None)
+            if parts:
+                result_text = str(getattr(parts, "parts", [{}])[0]) \
+                    if hasattr(parts, "parts") else str(parts)
+            if not result_text:
+                raise GeminiUnavailable(
+                    "Gemini returned an empty response — the model may have "
+                    "blocked this content. Try rephrasing the claim."
                 )
-            else:
-                full_prompt = prompt
 
-        try:
-            gen_cfg = genai.GenerationConfig(
-                response_mime_type="application/json",
-                temperature=0.1,
-                max_output_tokens=2048,
-            )
-        except (TypeError, AttributeError):
-            gen_cfg = genai.GenerationConfig(
-                temperature=0.1,
-                max_output_tokens=2048,
-            )
-
-        response = model.generate_content(full_prompt, generation_config=gen_cfg)
-        result_text = response.text
-        log.info("Gemini response (first 120 chars): %s", (result_text or "")[:120])
+        log.info("Gemini response OK (%d chars): %s",
+                 len(result_text), result_text[:120])
         return result_text
+
+    except GeminiUnavailable:
+        raise
     except Exception as exc:
-        log.error("Gemini API call failed (%s): %s", type(exc).__name__, exc)
-        return None
+        # Classify the error for a precise 503 message
+        exc_str = str(exc)
+        if "429" in exc_str or "quota" in exc_str.lower():
+            raise GeminiUnavailable(f"Gemini quota exhausted: {exc_str[:200]}")
+        if "401" in exc_str or "403" in exc_str or "API key" in exc_str:
+            raise GeminiUnavailable(
+                f"Gemini rejected the API key ({_masked_key(key)}): {exc_str[:200]}"
+            )
+        if "timeout" in exc_str.lower() or "timed out" in exc_str.lower():
+            raise GeminiUnavailable(f"Gemini request timed out: {exc_str[:200]}")
+        if "404" in exc_str or "not found" in exc_str.lower():
+            raise GeminiUnavailable(
+                f"Model {settings.GEMINI_MODEL} not found: {exc_str[:200]}. "
+                f"Set GEMINI_MODEL in .env to a supported model."
+            )
+        raise GeminiUnavailable(f"Gemini API error: {exc_str[:300]}")
 
 
-def _call_llama(prompt: str, system_instruction: str = "") -> Optional[str]:
-    """Call Llama 3 via Groq OpenAI-compatible API endpoint."""
+def _call_llama(prompt: str, system_instruction: str = "") -> str:
+    """Call Llama 3 via Groq OpenAI-compatible API endpoint.
+    Raises GeminiUnavailable on failure — no silent fallback."""
     if not settings.GROQ_API_KEY:
-        return None
+        raise GeminiUnavailable(
+            "LLM_PROVIDER is 'llama' but GROQ_API_KEY is not set in .env"
+        )
     try:
         headers = {
             "Authorization": f"Bearer {settings.GROQ_API_KEY}",
@@ -185,25 +219,32 @@ def _call_llama(prompt: str, system_instruction: str = "") -> Optional[str]:
             f"{settings.GROQ_BASE_URL}/chat/completions",
             headers=headers,
             json=payload,
-            timeout=30,
+            timeout=60,
         )
         resp.raise_for_status()
         data = resp.json()
-        return data["choices"][0]["message"]["content"]
+        content = data["choices"][0]["message"]["content"]
+        if not content:
+            raise GeminiUnavailable("Llama/Groq returned an empty response")
+        return content
+    except GeminiUnavailable:
+        raise
     except Exception as exc:
-        log.error("Llama/Groq API call failed: %s", exc)
-        return None
+        raise GeminiUnavailable(f"Llama/Groq API error: {exc}")
 
 
-def _call_llm(prompt: str, system_instruction: str = "") -> Optional[str]:
-    """Route to the configured LLM provider."""
+def _call_llm(prompt: str, system_instruction: str = "") -> str:
+    """Route to the configured LLM provider.
+    Raises GeminiUnavailable (→ HTTP 503) — never returns None."""
     if settings.LLM_PROVIDER == "gemini":
         return _call_gemini(prompt, system_instruction)
     elif settings.LLM_PROVIDER == "llama":
         return _call_llama(prompt, system_instruction)
     else:
-        log.error("Unknown LLM provider: %s", settings.LLM_PROVIDER)
-        return None
+        raise GeminiUnavailable(
+            f"Unknown LLM_PROVIDER: {settings.LLM_PROVIDER!r} "
+            f"(expected 'gemini' or 'llama')"
+        )
 
 
 def _parse_json_response(raw: str) -> Optional[Dict[str, Any]]:
@@ -282,36 +323,37 @@ def extract_claims(query: str, language: str = "en") -> List[Dict[str, Any]]:
     """
     Step 1: Extract atomic claims and normalize entities from the query.
     Returns a list of claim dicts.
+
+    Claim extraction may fall back to a trivial pass-through (the whole query
+    as one claim) — this is safe because the VERDICT step (Step 2) will still
+    raise GeminiUnavailable if the LLM is down; a pass-through claim list never
+    fabricates a verdict.
     """
     log.info("── LLM Step 1: Claim Extraction ──")
 
+    def _simple_claims():
+        return [{
+            "original": query,
+            "normalized": query.strip(),
+            "entities": {},
+        }]
+
     if not settings.llm_available:
-        log.info("LLM not configured — using simple claim extraction fallback")
-        return [{
-            "original": query,
-            "normalized": query.strip(),
-            "entities": {},
-        }]
+        log.info("LLM not configured — using simple claim pass-through "
+                 "(verdict step will raise 503)")
+        return _simple_claims()
 
-    prompt = CLAIM_EXTRACTION_PROMPT_TEMPLATE.format(query=query, language=language)
-    raw = _call_llm(prompt, CLAIM_EXTRACTION_SYSTEM)
-
-    if raw is None:
-        log.warning("LLM call failed — using fallback claim extraction")
-        return [{
-            "original": query,
-            "normalized": query.strip(),
-            "entities": {},
-        }]
+    try:
+        prompt = CLAIM_EXTRACTION_PROMPT_TEMPLATE.format(query=query, language=language)
+        raw = _call_llm(prompt, CLAIM_EXTRACTION_SYSTEM)
+    except GeminiUnavailable as exc:
+        log.warning("Claim extraction LLM unavailable (%s) — pass-through", exc.reason)
+        return _simple_claims()
 
     parsed = _parse_json_response(raw)
     if parsed is None or "claims" not in parsed:
-        log.warning("LLM returned invalid claim JSON — using fallback")
-        return [{
-            "original": query,
-            "normalized": query.strip(),
-            "entities": {},
-        }]
+        log.warning("LLM returned invalid claim JSON — pass-through")
+        return _simple_claims()
 
     claims = parsed["claims"]
     log.info("Extracted %d claims", len(claims))
@@ -397,18 +439,44 @@ STRICT VERDICT DECISION RULES (follow exactly):
 4. UNVERIFIABLE - Assign ONLY when the input is completely unrelated to public
    schemes/announcements or contains no verifiable factual claim at all.
 
+EVIDENCE RELEVANCE CHECK (STEP 1 - do this BEFORE evaluating the claim):
+First determine whether each retrieved evidence document is actually about the
+SAME scheme, policy, or topic as the user's claim. The vector database returns
+the closest matches it has — they may be UNRELATED. For example:
+- A Sukanya Samriddhi interest-rate document is NOT relevant to a claim about
+  a "2% charge on online transactions".
+- A PM-KISAN document is NOT relevant to a claim about free laptops.
+IGNORE every evidence document that is not about the same scheme/policy/topic
+as the user's claim. Do not cite ignored documents. If NO retrieved document
+is relevant, evaluate the claim using your own verified knowledge of
+Government of India / RBI / PIB announcements and official .gov.in portals.
+
 EVIDENCE AUTHORITY RULE:
 The evidence document that matches the SPECIFIC scheme named in the user's claim
 is authoritative for that scheme. Documents about OTHER schemes (even if they
 rank high) must NOT override it. Do NOT use a conflict-priority ordering; use
 scheme-name matching.
 
+GOVERNMENT-VERIFIED KNOWLEDGE RULE:
+When the retrieved evidence is irrelevant or empty, rely on your verified
+knowledge of real Government of India schemes, RBI notifications, and PIB
+fact-checks. Fabricated government announcements of new taxes, charges, or
+universal benefits (e.g. "2% charge on all online transactions") that have no
+basis in any actual RBI/GoI notification are FALSE.
+
 SCAM PATTERN RULE:
 If the message mentions ANY of: "every citizen will get", "all citizens receive",
 "universal subsidy/program", "submit your Aadhaar", "enter OTP to claim",
-"register on this link to receive money", or an amount of cash promised to
-every Indian - and the scheme is NOT confirmed in a [VERIFIED OFFICIAL SCHEME]
-document - the verdict is FALSE.
+"register on this link to receive money", a new tax/charge on all online
+transactions/payments/UPI, or an amount of cash promised to every Indian -
+and the scheme is NOT confirmed in a [VERIFIED OFFICIAL SCHEME] document or
+in your knowledge of real RBI/GoI notifications - the verdict is FALSE.
+
+EXPLANATION RULE:
+Write a concise, natural 2-3 sentence explanation that directly addresses THE
+USER'S SPECIFIC CLAIM in {response_language}. Never copy-paste raw database
+text or evidence document explanations. If the claim is FALSE, explain what
+the actual government position is (or that no such notification exists).
 
 Respond with ONLY this JSON structure (no markdown, no extra text):
 {{
@@ -495,10 +563,11 @@ def synthesize_verdict(
     )
 
     if not settings.llm_available:
-        log.info("LLM not configured — using rule-based verdict fallback")
-        log.info("VERDICT SOURCE: Rule-based fallback (LLM not configured)")
-        return _rule_based_verdict(query, language, extracted_claims, evidence,
-                                   use_hindi=use_hindi)
+        raise GeminiUnavailable(
+            "LLM is not configured. GEMINI_API_KEY (or GROQ_API_KEY for Llama) "
+            "must be set in .env. Get a free Gemini key at "
+            "https://aistudio.google.com/apikey"
+        )
 
     prompt = VERDICT_PROMPT_TEMPLATE.format(
         query=query,
@@ -509,21 +578,16 @@ def synthesize_verdict(
         response_language=response_language,
     )
 
+    # _call_llm raises GeminiUnavailable on any failure — propagated to
+    # the API layer as HTTP 503. We never fabricate a verdict.
     raw = _call_llm(prompt, VERDICT_SYSTEM)
-
-    if raw is None:
-        log.warning("LLM call failed — using rule-based verdict fallback")
-        log.info("VERDICT SOURCE: Rule-based fallback (LLM call returned None — "
-                 "check GEMINI_API_KEY validity)")
-        return _rule_based_verdict(query, language, extracted_claims, evidence,
-                                   use_hindi=use_hindi)
 
     parsed = _parse_json_response(raw)
     if parsed is None:
-        log.warning("LLM returned invalid verdict JSON — using rule-based fallback")
-        log.info("VERDICT SOURCE: Rule-based fallback (unparseable LLM JSON)")
-        return _rule_based_verdict(query, language, extracted_claims, evidence,
-                                   use_hindi=use_hindi)
+        raise GeminiUnavailable(
+            "Gemini returned unparseable JSON (first 200 chars: "
+            f"{(raw or '')[:200]!r}). Try again or switch GEMINI_MODEL."
+        )
 
     # Validate and fill defaults
     result = {
@@ -559,260 +623,3 @@ def synthesize_verdict(
     return result
 
 
-# ──────────────────────────────────────────────────────────────
-# Rule-Based Fallback (when LLM is unavailable)
-# ──────────────────────────────────────────────────────────────
-
-# ──────────────────────────────────────────────────────────────
-# Scam-pattern heuristic (used by the rule-based fallback)
-# ──────────────────────────────────────────────────────────────
-_SCAM_PATTERNS = [
-    r"every\s+(?:citizen|indian)", r"all\s+citizens", r"all\s+indians",
-    r"universal\s+(?:subsidy|program|cash|income)",
-    r"submit\s+(?:your\s+)?aadhaar", r"enter\s+otp", r"otp\s+to\s+claim",
-    r"share\s+(?:your\s+)?otp", r"register\s+(?:on|at)\s+this\s+link",
-    r"click\s+(?:the\s+)?link\s+to\s+(?:claim|receive|get)",
-    r"limited\s+time\s+offer.*government",
-    # Known exact hoax patterns from the corpus
-    r"50[,.]?000.*(?:student|college|scholarship)",
-    r"(?:student|college|scholarship).*50[,.]?000",
-    r"25[,.]?000.*(?:girl|beti|daughter|bachao)",
-    r"free\s+(?:laptop|recharge|data).*(?:scheme|government|digital\s+india)",
-    r"(?:government|digital\s+india).*free\s+(?:laptop|recharge|data)",
-    r"loan\s+waiver.*kisan|kisan.*loan\s+waiver",
-    r"every\s+(?:student|college)",
-    r"all\s+(?:students|college\s+students)",
-]
-_SCAM_RE = [re.compile(p, re.IGNORECASE) for p in _SCAM_PATTERNS]
-
-
-def _looks_like_scam(query: str) -> bool:
-    """True when the message exhibits universal-cash / OTP-phishing patterns."""
-    return any(rx.search(query) for rx in _SCAM_RE)
-
-
-# Tokens ignored when comparing the query against a doc's ground-truth claim
-_CLAIM_STOP = {
-    "the", "and", "for", "are", "was", "is", "being", "been", "given",
-    "gives", "give", "under", "every", "all", "scheme", "yojana",
-    "government", "will", "be", "to", "of", "in", "on", "this", "that",
-    "by", "get", "gets", "per", "each", "rs",
-}
-
-
-def _distinctive_tokens(text: str) -> set:
-    """Normalised, stop-word-free token set for claim-vs-query matching."""
-    cleaned = re.sub(r"[₹,]", " ", (text or "").lower())
-    toks = re.findall(r"[a-z0-9]+", cleaned)
-    return {t for t in toks if len(t) > 2 and t not in _CLAIM_STOP}
-
-
-def _claim_match_score(doc, query: str) -> float:
-    """Fraction of the query's distinctive tokens present in the doc's claim."""
-    if not getattr(doc, "claim", None):
-        return 0.0
-    q = _distinctive_tokens(query)
-    if not q:
-        return 0.0
-    c = _distinctive_tokens(doc.claim)
-    return len(q & c) / len(q)
-
-
-def _rule_based_verdict(
-    query: str,
-    language: str,
-    extracted_claims: List[Dict[str, Any]],
-    evidence: List[RetrievedDocument],
-    use_hindi: bool = False,
-) -> Dict[str, Any]:
-    """
-    Fallback verdict when no LLM is available.
-    Uses the verdict field from the retrieved documents and score-based confidence.
-    When use_hindi is True, the summary and explanation are written in Hindi.
-    """
-    # ── Static Hindi translation of the five verdict tokens ────────
-    _VERDICT_HI = {
-        "TRUE":           "सत्य",
-        "FALSE":          "असत्य",
-        "PARTIALLY_TRUE": "आंशिक रूप से सत्य",
-        "MISLEADING":     "भ्रामक",
-        "UNVERIFIABLE":   "सत्यापन योग्य नहीं",
-    }
-
-    if not evidence:
-        if use_hindi:
-            return {
-                "verdict": "UNVERIFIABLE",
-                "confidence": 0.1,
-                "summary": "इस दावे के लिए कोई आधिकारिक प्रमाण नहीं मिला।",
-                "explanation": (
-                    "हम इस दावे की पुष्टि या खंडन के लिए कोई आधिकारिक सरकारी स्रोत "
-                    "नहीं खोज पाए। कृपया myScheme.gov.in या india.gov.in पर सत्यापित करें।"
-                ),
-                "claims": [
-                    Claim(
-                        claim=c.get("normalized", c.get("original", query)),
-                        verdict="UNVERIFIABLE",
-                        explanation="कोई प्रमाण नहीं मिला।",
-                    ).model_dump()
-                    for c in extracted_claims
-                ],
-                "citations": [],
-                "categories": [],
-            }
-        return {
-            "verdict": "UNVERIFIABLE",
-            "confidence": 0.1,
-            "summary": "No official evidence found for this claim.",
-            "explanation": (
-                "We could not find any official source to verify or deny this claim. "
-                "Please verify through official government portals."
-            ),
-            "claims": [
-                Claim(
-                    claim=c.get("normalized", c.get("original", query)),
-                    verdict="UNVERIFIABLE",
-                    explanation="No evidence found.",
-                ).model_dump()
-                for c in extracted_claims
-            ],
-            "citations": [],
-            "categories": [],
-        }
-
-    # ── Always trust evidence[0] — the highest-ranked retrieved document ──
-    #
-    # The old code assigned `best_doc` AFTER using it (NameError), and then
-    # ran Counter() across all docs which let FALSE hoax docs at [1..4]
-    # outvote the specific TRUE match at [0].
-    #
-    # New rule: evidence[0] is authoritative. Its verdict is used directly.
-    # No majority voting. The retrieval layer (keyword_search / vector_search)
-    # is already responsible for ranking the best match first.
-    best_doc = evidence[0]
-    verdict  = best_doc.verdict or "UNVERIFIABLE"
-    log.info("  [rule] evidence[0] verdict=%s  source=%s  title=%s",
-             verdict, best_doc.source, best_doc.title[:60])
-
-    # ── Scam-pattern override ─────────────────────────────────────
-    # If the query matches universal-cash / OTP-phishing / known hoax patterns,
-    # force FALSE unconditionally — even if the top-ranked semantic document is
-    # a TRUE scheme-facts record (e.g. PMSS facts ranking above the hoax debunk).
-    if _looks_like_scam(query):
-        log.info("  [rule] scam-pattern detected — forcing verdict=FALSE")
-        verdict = "FALSE"
-
-    # ── verdict=None fix ──────────────────────────────────────────
-    # Corpus info-docs (Ayushman Bharat, PM Vishwakarma) have verdict=None
-    # because they are neutral scheme descriptions, not fact-checks.
-    # Using them for the verdict would return UNVERIFIABLE for TRUE claims.
-    # Look further into evidence for a doc that has an explicit verdict.
-    if verdict == "UNVERIFIABLE" and best_doc.verdict is None:
-        for alt in evidence[1:]:
-            if alt.verdict and abs((alt.score or 0.0) - (best_doc.score or 0.0)) <= 0.15:
-                verdict = alt.verdict
-                log.info("  [rule] verdict=None on best_doc — using alt verdict=%s "
-                         "from '%s'", verdict, alt.title[:50])
-                break
-
-    # ── Exact-claim override ──────────────────────────────────────
-    # The top-ranked doc is semantically closest, but semantic closeness can
-    # rank a scheme-facts doc (TRUE) above the DEDICATED debunk of the exact
-    # claim (FALSE) — e.g. the Rs 50,000 PM Scholarship hoax matching the new
-    # PMSS facts record. If any evidence doc's ground-truth claim matches the
-    # query's distinctive tokens at >= 0.6 while the top doc's claim does not,
-    # adopt that doc: it IS the fact-check record for this exact claim.
-    top_claim_match = _claim_match_score(best_doc, query)
-    if top_claim_match < 0.6:
-        for alt in evidence[1:]:
-            alt_match = _claim_match_score(alt, query)
-            if alt_match >= 0.6 and alt.verdict:
-                log.info("  [rule] exact-claim override: match=%.2f vs top=%.2f "
-                         "— adopting '%s' verdict=%s",
-                         alt_match, top_claim_match, alt.title[:50], alt.verdict)
-                best_doc = alt
-                verdict = alt.verdict
-                break
-
-    log.info("VERDICT SOURCE: Rule-based fallback | final verdict=%s", verdict)
-
-    # ── Confidence ────────────────────────────────────────────────
-    official_sources = {"PIB Fact Check", "myScheme.gov.in", "india.gov.in"}
-    if best_doc.source in official_sources and best_doc.verdict:
-        # Official source with an explicit verdict → high confidence
-        confidence = min(0.95, max(0.75, best_doc.score if best_doc.score > 0 else 0.75))
-    elif best_doc.score > 0:
-        confidence = min(best_doc.score, 1.0)
-    else:
-        confidence = 0.5
-
-    if best_doc.fallback:
-        confidence *= 0.8
-
-    # ── Hindi vs English output text ─────────────────────────────
-    verdict_hi = _VERDICT_HI.get(verdict, verdict)
-
-    # Prefer the pre-translated Hindi explanation/title stored in the corpus.
-    # Fall back to English only when no Hindi translation exists.
-    explanation_for_output = (
-        (best_doc.explanation_hi or best_doc.explanation or best_doc.text or "")
-        if use_hindi
-        else (best_doc.explanation or best_doc.text or "")
-    )
-    title_for_output = (
-        (best_doc.title_hi or best_doc.title or "")
-        if use_hindi
-        else (best_doc.title or "")
-    )
-
-    expl_snippet = _complete_sentences(explanation_for_output, 220)
-
-    if use_hindi:
-        summary = _complete_sentences(
-            f"निर्णय: {verdict_hi}। स्रोत: {best_doc.source}। {expl_snippet}",
-            220,
-        )
-        explanation = explanation_for_output
-        claims_expl = f"आधिकारिक साक्ष्य के आधार पर: {expl_snippet}"
-    else:
-        summary = _complete_sentences(
-            f"Verdict: {verdict}. Source: {best_doc.source}. {expl_snippet}",
-            220,
-        )
-        explanation = explanation_for_output
-        claims_expl = best_doc.explanation or "Based on retrieved official evidence."
-
-    claims_list = []
-    for c in extracted_claims:
-        claims_list.append({
-            "claim": c.get("normalized", c.get("original", query)),
-            "verdict": verdict,
-            "explanation": claims_expl,
-        })
-
-    from rag_service import filter_relevant_documents
-    citation_docs = filter_relevant_documents(evidence)
-    citations_list = []
-    for doc in citation_docs:
-        citations_list.append({
-            "source": doc.source,
-            "title": doc.title,
-            "url": doc.source_url or "",
-            "published_date": doc.published_date,
-            "snippet": _complete_sentences(doc.text or "", 200),
-            "score": doc.score,
-            "verdict": doc.verdict,
-        })
-
-    categories = list({d.category for d in evidence if d.category})
-
-    return {
-        "verdict": verdict,
-        "confidence": round(confidence, 2),
-        "summary": summary,
-        "explanation": explanation,
-        "claims": claims_list,
-        "citations": citations_list,
-        "categories": categories,
-        "verdict_source": "rule_based_fallback",
-    }
