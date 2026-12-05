@@ -21,16 +21,15 @@
      ═══════════════════════════════════════════════════════════════ -->
 <header class="ff-header">
     <div class="container">
-        <div class="d-flex align-items-center justify-content-between py-3">
-            <div class="d-flex align-items-center gap-3">
-                <div class="ff-logo">
-                    <i class="bi bi-shield-check-fill"></i>
-                </div>
-                <div>
-                    <h1 class="ff-brand mb-0" data-i18n="brand">Forward Fact</h1>
-                    <p class="ff-tagline mb-0" data-i18n="tagline">Stop the Rumor. Know the Truth.</p>
-                </div>
-            </div>
+        <div class="d-flex align-items-center justify-content-between py-2">
+            <!-- Brand banner logo — replaces the old SVG emblem + text stack.
+                 No data-i18n attribute: the image is language-neutral and must
+                 not be touched by i18n.js translateDOM(). -->
+            <a href="/" class="ff-brand-link" aria-label="Forward Fact — Stop the Rumor. Know the Truth.">
+                <img src="assets/forward-fact-logo.png?v=1"
+                     alt="Forward Fact — Stop the Rumor. Know the Truth."
+                     class="brand-banner-logo" />
+            </a>
             <div class="d-flex align-items-center gap-3">
                 <div class="ff-lang-toggle">
                     <button class="ff-lang-btn active" data-lang="en" data-i18n="lang_en">EN</button>

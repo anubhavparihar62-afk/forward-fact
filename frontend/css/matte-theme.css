@@ -89,23 +89,41 @@ body {
 }
 
 /* ── Header ──────────────────────────────────────────────────── */
+/* ── Header ──────────────────────────────────────────────────── */
 .ff-header {
-    background-color: var(--ff-header-bg);
+    /* Match the dark navy (#0b1324) of the logo banner so the image
+       blends seamlessly into the header bar without a visible seam. */
+    background-color: #0b1324;
     color: var(--ff-header-text);
-    border-bottom: 3px solid #0F172A;
+    border-bottom: 2px solid #0F172A;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    min-height: 96px;
 }
 
-.ff-logo {
-    width: 44px;
-    height: 44px;
-    background-color: #2D3748;
-    border: 1px solid #374151;
-    border-radius: var(--ff-radius);
-    display: flex;
+/* Brand banner logo — the full-width image that replaces the old
+   emblem + text stack. No text nodes → i18n.js never touches it. */
+.brand-banner-logo {
+    height: 84px;
+    width: auto;
+    max-width: 440px;
+    object-fit: contain;
+    display: block;
+    margin: 0;
+}
+
+/* Keep the link wrapper invisible */
+.ff-brand-link {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    font-size: 22px;
-    color: #60A5FA;
+    text-decoration: none;
+    outline-offset: 4px;
+}
+
+/* Old emblem + text rules are kept but nulled out so any residual
+   references in JS (verdictCard class etc.) don't break anything. */
+.ff-logo {
+    display: none;
 }
 
 .ff-brand {
@@ -121,13 +139,13 @@ body {
     font-weight: 400;
 }
 
-/* Language Toggle */
+/* Language Toggle — high-contrast pill visible against the dark #0b1324 header */
 .ff-lang-toggle {
     display: flex;
     align-items: center;
     gap: 2px;
-    background-color: #2D3748;
-    border: 1px solid #374151;
+    background-color: #1e2d45;
+    border: 1px solid #3a4f6e;
     border-radius: var(--ff-radius);
     padding: 2px;
 }
@@ -135,7 +153,7 @@ body {
 .ff-lang-btn {
     background: transparent;
     border: none;
-    color: #94A3B8;
+    color: #CBD5E1;
     font-size: 0.85rem;
     font-weight: 600;
     padding: 4px 14px;
@@ -894,6 +912,11 @@ body {
 
 /* ── Responsive ───────────────────────────────────────────────── */
 @media (max-width: 768px) {
+    .brand-banner-logo {
+        height: 58px;
+        max-width: 280px;
+    }
+
     .ff-brand {
         font-size: 1.15rem;
     }
